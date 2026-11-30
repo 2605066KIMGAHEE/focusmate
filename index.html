@@ -116,7 +116,7 @@ html[data-theme="dark"] #postponeModal .postpone-date,html[data-theme="dark"] #p
       <article class="card report-card"><h3>나의 학습 기록</h3><p id="reportMessage">계획을 추가하고 완료하면 이곳에 학습 현황이 표시돼요.</p><div class="progress-track report-track"><div id="reportFill"></div></div><div id="reportBreakdown" class="report-breakdown"></div></article>
       <article class="card report-card" id="failureReport"><h3>실패 사유 요약 (기기 내 분석)</h3><p class="muted">현재 기기에 저장된 기록만 분석합니다. Gemini AI 연결 전에는 단순 키워드 집계로 표시됩니다.</p><div id="failureSummary">실패 기록이 없습니다.</div><div class="ai-box"><h3>Gemini 학습 피드백</h3><p class="muted">전날과 지난달 기록은 분석 버튼을 누를 때 확인합니다. 실패 사유가 Google Gemini API로 전송됩니다.</p><div id="aiDaily" class="ai-feedback" aria-live="polite">계정 연결 후 분석을 확인합니다.</div><button type="button" class="secondary" id="aiDailyRefresh">전날 분석 확인</button><button type="button" class="secondary" id="aiMonthlyRun">지난달 AI 분석 확인</button><div id="aiMonthly" class="ai-feedback" aria-live="polite"></div></div><div class="monthly-export"><button class="secondary" id="openMonthly">월간 보고서 조회</button><p class="muted">현재 연도의 1~12월을 선택합니다. 진행 중인 달은 중간 집계입니다.</p></div></article>
     </section>
-    <footer>FocusMate · 나만의 속도로 성장하기 🌱</footer>
+    <footer>FocusMate · 나만의 속도로 성장하기</footer>
   </main>
 </div>
 <div id="monthlyModal" class="modal-backdrop hidden" role="presentation"><div class="modal-panel monthly-dialog" role="dialog" aria-modal="true" aria-labelledby="monthlyTitle"><div class="modal-header"><h2 id="monthlyTitle">월간 보고서</h2><button type="button" class="modal-close" id="closeMonthly" aria-label="닫기">×</button></div><div id="monthlySelect"><p class="muted">조회할 월을 선택해 주세요. (현재 연도 기준)</p><div id="monthlyMonths" class="monthly-months" role="group" aria-label="월 선택"></div><div class="monthly-buttons"><button class="primary" id="viewMonthly">팝업으로 보기</button><button class="secondary" id="exportMonthly">CSV 다운로드</button></div></div><div id="monthlyView" class="hidden"><div id="monthlyReportContent"></div><div class="monthly-buttons"><button class="secondary" id="backMonthly">월 다시 선택</button><button class="primary" id="exportMonthlyView">CSV 다운로드</button></div></div></div></div>
@@ -133,7 +133,8 @@ html[data-theme="dark"] #postponeModal .postpone-date,html[data-theme="dark"] #p
         <label class="field">과목 (선택) <input id="taskSubject" maxlength="24" placeholder="예: 자료구조"></label>
         <label class="field">시간 측정 <select id="taskTrack"><option value="yes">시간 측정하기</option><option value="no">시간 측정 없이 완료하기</option></select></label><label class="field" id="minutesWrap">예상 소요 시간 (분, 선택) <input id="taskMinutes" type="number" min="1" max="1440" step="1" value="30"></label>
       </div>
-      <div class="form-actions"><button type="button" class="secondary" id="cancelPlanModal">취소</button><button type="submit" class="primary">저장하기</button></div>
+      <p id="editPlanHint" class="edit-hint hidden">마감일 연장은 미루기 기능을 이용해 주세요. 기존 학습 기록은 유지됩니다.</p>
+      <div class="form-actions"><button type="button" class="secondary" id="cancelPlanModal">취소</button><button type="submit" class="primary" id="planSubmit">저장하기</button></div>
     </form>
   </div>
 </div>
@@ -149,6 +150,17 @@ html[data-theme="dark"] #postponeModal .postpone-date,html[data-theme="dark"] #p
   </div>
 </div>
 <div id="incompleteModal" class="modal-backdrop hidden" role="presentation"><div class="modal-panel reason-dialog" role="dialog" aria-modal="true" aria-labelledby="incompleteTitle"><h2 id="incompleteTitle">실패 사유 기록</h2><p id="incompleteTaskName"></p><label class="reason-label">실패 사유 (필수)<textarea id="incompleteReason" required rows="3" maxlength="300" placeholder="완료하지 못한 이유를 적어주세요"></textarea></label><p class="privacy-warning" role="note">⚠ 이름, 연락처, 주소, 건강정보 등 개인정보나 민감한 정보는 입력하지 마세요. 향후 AI 분석에 사용될 수 있습니다.</p><div class="form-actions"><button type="button" class="secondary" id="incompleteCancel">취소</button><button type="button" class="primary" id="incompleteSave">실패로 기록</button></div></div></div>
+<div id="correctModal" class="modal-backdrop hidden" role="presentation">
+  <div class="modal-panel reason-dialog" role="dialog" aria-modal="true" aria-labelledby="correctTitle">
+    <h2 id="correctTitle">자동 실패 상태 정정</h2><p id="correctTaskName"></p>
+    <p>실제로 완료한 일정만 완료 상태로 정정해 주세요. 기존 학습 시간과 변경 기록은 유지됩니다.</p>
+    <form id="correctForm">
+      <label class="reason-label">정정 사유 (필수)<textarea id="correctReason" required rows="3" maxlength="300" placeholder="예: 완료 버튼을 누르는 것을 잊었어요."></textarea></label>
+      <p class="privacy-warning" role="note">이미 생성된 AI 일일·월간 보고서는 생성 당시 기록을 기준으로 하므로 정정 사항이 반영되지 않습니다.</p>
+      <div class="form-actions"><button type="button" class="secondary" id="correctCancel">취소</button><button type="submit" class="primary">완료로 정정</button></div>
+    </form>
+  </div>
+</div>
 <div id="toast" class="toast" role="status"></div>
 
 <div id="cloudStatus" role="status" aria-live="polite" class="cloud-status">로컬 저장 모드</div>
