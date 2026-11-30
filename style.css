@@ -426,3 +426,11 @@ html[data-theme="dark"] #calendarSummary > div {
 html[data-theme="dark"] #calendarSummary b {
   color: #e7e8f6 !important;
 }
+/* 일정 수정 및 자동 실패 정정 */
+.edit-hint,#correctModal .privacy-warning{font-size:12px;line-height:1.6;overflow-wrap:anywhere;margin-top:12px}
+#correctModal .modal-panel{box-sizing:border-box;max-width:460px;min-width:0;overflow-wrap:anywhere}
+#correctModal .form-actions{display:flex;gap:8px;flex-wrap:wrap}
+#correctModal .form-actions button{flex:1;min-width:0;white-space:normal}
+#correctReason{box-sizing:border-box;max-width:100%}
+@media(max-width:620px){.task-actions .edit-btn,.task-actions [data-correct]{min-height:36px;white-space:normal}#correctModal .modal-panel{width:100%;max-height:calc(100dvh - 24px)}#correctModal .form-actions button{padding:11px 8px}}
+html[data-theme="dark"] .edit-hint{color:#b2b5d0}
