@@ -132,11 +132,12 @@ function taskHTML(t){
  const reason=latestReason(t);
  const note=t.incomplete?`<div class="task-note">${autoFailed?"기한 초과 · 자동 실패":"실패"} · ${escapeHTML(reason||"사유 미입력")}</div>`:"";
  const history=t.history?.length?`<details class="task-history"><summary>변경 기록 ${t.history.length}건</summary>${t.history.map(h=>`<div>${escapeHTML(h.status)} · ${escapeHTML(h.reason||"사유 미입력")}${h.to?` (${escapeHTML(h.fromStart?`${h.fromStart} ~ ${h.from}`:h.from||"")} → ${escapeHTML(h.toStart?`${h.toStart} ~ ${h.to}`:h.to)})`:""}</div>`).join("")}</details>`:"";
+ const edit=!t.done&&!t.incomplete&&!isExpired(t)?`<button class="task-btn edit-btn" data-edit="${t.id}">✎ 수정</button>`:"";
  const actions=t.incomplete
-  ?`${autoFailed?`<button class="task-btn" data-incomplete="${t.id}">✎ ${reason?"사유 수정":"실패 사유 입력"}</button>`:`<button class="task-btn undo-btn" data-undo="${t.id}">↶ 실패 취소</button>`}`
+  ?`${autoFailed?`<button class="task-btn" data-incomplete="${t.id}">✎ ${reason?"사유 수정":"실패 사유 입력"}</button><button class="task-btn undo-btn" data-correct="${t.id}">↶ 완료로 정정</button>`:`<button class="task-btn undo-btn" data-undo="${t.id}">↶ 실패 취소</button>`}`
   :t.done?`<button class="task-btn undo-btn" data-undo="${t.id}" ${isExpired(t)?"disabled title=\"마감일이 지나 완료를 취소할 수 없습니다\"":""}>↶ 완료 취소</button>`
   :`${timer}<button class="task-btn done-btn" data-complete="${t.id}" ${allowed?"":"disabled title=\"오늘 진행할 일정이 아닙니다\""}>✓ 완료</button><button class="task-btn postpone-btn" data-postpone="${t.id}" ${allowed?"":"disabled"}>◷ 미루기</button><button class="task-btn" data-incomplete="${t.id}" ${allowed?"":"disabled"}>✎ 실패</button>`;
- return `<div class="task-row ${t.done?"completed":t.incomplete?"failed":""}"><div class="task-main"><div class="task-title">${escapeHTML(t.name)}</div><div class="task-meta">${escapeHTML(t.type||"학습")} · ${escapeHTML(t.subject||"과목 미지정")} · ${escapeHTML(taskRange(t))} · ${escapeHTML(isTracked(t)?t.duration||"예상 시간 미정":"시간 측정 없는 일정")}</div>${note}${history}<div class="task-measured">${isTracked(t)?`⏱ 실제 <span data-clock="${t.id}">${clock(measured(t.id))}</span>`:"시간 측정 없는 일정"}</div></div><span class="tag ${t.priority==="높음"?"high":""}">${escapeHTML(t.priority)}</span><div class="task-actions">${actions}<button class="delete-btn" data-delete="${t.id}" title="계획 삭제">🗑</button></div></div>`;
+ return `<div class="task-row ${t.done?"completed":t.incomplete?"failed":""}"><div class="task-main"><div class="task-title">${escapeHTML(t.name)}</div><div class="task-meta">${escapeHTML(t.type||"학습")} · ${escapeHTML(t.subject||"과목 미지정")} · ${escapeHTML(taskRange(t))} · ${escapeHTML(isTracked(t)?t.duration||"예상 시간 미정":"시간 측정 없는 일정")}</div>${note}${history}<div class="task-measured">${isTracked(t)?`⏱ 실제 <span data-clock="${t.id}">${clock(measured(t.id))}</span>`:"시간 측정 없는 일정"}</div></div><span class="tag ${t.priority==="높음"?"high":""}">${escapeHTML(t.priority)}</span><div class="task-actions">${actions}${edit}<button class="delete-btn" data-delete="${t.id}" title="계획 삭제">🗑</button></div></div>`;
 }
 let pendingIncompleteId=null;
 function openIncomplete(id){const t=tasks.find(x=>String(x.id)===String(id));if(!canActOn(t)&&!isAutoFailed(t))return;pendingIncompleteId=id;$("incompleteTaskName").textContent=t.name;$("incompleteReason").value=latestReason(t);$("incompleteModal").classList.remove("hidden");$("incompleteReason").focus()}
@@ -173,6 +174,8 @@ function renderTasks(){
  document.querySelectorAll("[data-complete]").forEach(x=>x.addEventListener("click",()=>completeTask(x.dataset.complete)));
  document.querySelectorAll("[data-undo]").forEach(el=>el.addEventListener("click",()=>{const t=tasks.find(x=>String(x.id)===el.dataset.undo);if(t&&!isAutoFailed(t)&&!isExpired(t)){t.done=false;t.incomplete=false;t.failedAt=null;t.failureType=null;t.history=(Array.isArray(t.history)?t.history:[]).filter(h=>h.status!=="실패"&&h.status!=="미완료");save();updateDashboard();showToast("상태를 진행 중으로 되돌렸어요.")}}));
  document.querySelectorAll("[data-postpone]").forEach(el=>el.addEventListener("click",()=>openPostpone(el.dataset.postpone)));
+ document.querySelectorAll("[data-edit]").forEach(el=>el.addEventListener("click",()=>openEditPlan(el.dataset.edit)));
+ document.querySelectorAll("[data-correct]").forEach(el=>el.addEventListener("click",()=>openCorrection(el.dataset.correct)));
  document.querySelectorAll("[data-incomplete]").forEach(el=>el.addEventListener("click",()=>openIncomplete(el.dataset.incomplete)));
  document.querySelectorAll("[data-delete]").forEach(el=>el.addEventListener("click",()=>{
   const id=String(el.dataset.delete);
@@ -191,20 +194,48 @@ function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.goto)));
 function localToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
-function openPlanModal(){ $("planForm").reset();$("minutesWrap").classList.remove("hidden");$("taskStartDate").value=localToday();$("taskDate").value=localToday();$("taskDate").min=$("taskStartDate").value;$("planModal").classList.remove("hidden");$("taskName").focus() }
-function closePlanModal(){ $("planModal").classList.add("hidden") }
+let editingPlanId=null, correctingId=null;
+function resetPlanMode(){editingPlanId=null;$("taskTrack").disabled=false;$("taskDate").removeAttribute("max");$("taskStartDate").removeAttribute("max");$("modalTitle").textContent="새 학습 계획 추가";$("planSubmit").textContent="저장하기";$("editPlanHint").classList.add("hidden")}
+function openPlanModal(){resetPlanMode();$("planForm").reset();$("minutesWrap").classList.remove("hidden");$("taskStartDate").value=localToday();$("taskDate").value=localToday();$("taskDate").min=$("taskStartDate").value;$("planModal").classList.remove("hidden");$("taskName").focus()}
+function closePlanModal(){$("planModal").classList.add("hidden");resetPlanMode()}
+function hasTiming(t){return measured(t.id)>0||!!(active&&String(active.id)===String(t.id))||sessions.some(x=>String(x.id)===String(t.id))}
+function openEditPlan(id){
+ const t=tasks.find(x=>String(x.id)===String(id));if(!t||t.done||t.incomplete||isExpired(t))return;
+ openPlanModal();editingPlanId=t.id;$("modalTitle").textContent="학습 계획 수정";$("planSubmit").textContent="수정 완료";$("editPlanHint").classList.remove("hidden");
+ $("taskName").value=t.name;$("taskType").value=t.type||"학습";$("taskPriority").value=t.priority||"보통";$("taskSubject").value=t.subject||"";
+ $("taskStartDate").value=taskStart(t);$("taskDate").value=taskEnd(t);$("taskDate").min=taskStart(t);$("taskDate").max=taskEnd(t);$("taskStartDate").max=taskEnd(t);
+ $("taskTrack").value=isTracked(t)?"yes":"no";$("taskTrack").disabled=hasTiming(t);$("taskMinutes").value=parseMinutes(t)||"";$("minutesWrap").classList.toggle("hidden",!isTracked(t));
+}
+function openCorrection(id){const t=tasks.find(x=>String(x.id)===String(id));if(!isAutoFailed(t))return;correctingId=t.id;$("correctTaskName").textContent=t.name;$("correctReason").value="";$("correctModal").classList.remove("hidden");$("correctReason").focus()}
+function closeCorrection(){correctingId=null;$("correctModal").classList.add("hidden")}
+$("correctCancel").addEventListener("click",closeCorrection);
+$("correctForm").addEventListener("submit",e=>{
+ e.preventDefault();const t=tasks.find(x=>String(x.id)===String(correctingId));const reason=$("correctReason").value.trim();
+ if(!isAutoFailed(t)){closeCorrection();return}if(!reason||reason.length>300){showToast("정정 사유를 입력해 주세요.");return}
+ if(active&&String(active.id)===String(t.id))stopActive();
+ addHistory(t,"완료로 정정",reason,{previousFailedAt:t.failedAt||null,previousFailureType:t.failureType});t.done=true;t.incomplete=false;t.failedAt=null;t.failureType=null;
+ save();closeCorrection();updateDashboard();if($("calendar").classList.contains("active"))renderCalendar();showToast("완료 상태로 정정했어요.");
+});
 $("openPlanModal").addEventListener("click",openPlanModal);
 $("closePlanModal").addEventListener("click",closePlanModal);
 $("cancelPlanModal").addEventListener("click",closePlanModal);
 $("planModal").addEventListener("click",e=>{if(e.target===$("planModal"))closePlanModal()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closePlanModal();closeIncomplete()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closePlanModal();closeIncomplete();closeCorrection()}});
 $("taskStartDate").addEventListener("change",()=>{$("taskDate").min=$("taskStartDate").value;if($("taskDate").value<$("taskStartDate").value)$("taskDate").value=$("taskStartDate").value});
 $("taskTrack").addEventListener("change",()=>$("minutesWrap").classList.toggle("hidden",$("taskTrack").value==="no"));
 $("planForm").addEventListener("submit",e=>{
  e.preventDefault();const name=$("taskName").value.trim();const trackTime=$("taskTrack").value==="yes";const minutes=trackTime&&$("taskMinutes").value!==""?Number($("taskMinutes").value):0;
  if(!name||!$("taskStartDate").value||!$("taskDate").value||$("taskDate").value<$("taskStartDate").value||(trackTime&&minutes!==0&&(!Number.isInteger(minutes)||minutes<1||minutes>1440))){showToast("필수 항목을 올바르게 입력해 주세요.");return}
  const duration=!trackTime?"시간 측정 없는 일정":minutes===0?"예상 시간 미정":minutes>=60?`${Math.floor(minutes/60)}시간${minutes%60?` ${minutes%60}분`:""}`:`${minutes}분`;
- tasks.push({id:typeof crypto.randomUUID==="function"?crypto.randomUUID():String(Date.now()+Math.random()),name,type:$("taskType").value,subject:$("taskSubject").value.trim(),startDate:$("taskStartDate").value,date:$("taskDate").value,duration,minutes,trackTime,priority:$("taskPriority").value,done:false,created:Date.now()});
+ const fields={name,type:$("taskType").value,subject:$("taskSubject").value.trim(),startDate:$("taskStartDate").value,date:$("taskDate").value,duration,minutes,trackTime,priority:$("taskPriority").value};
+ if(editingPlanId!==null){
+  const t=tasks.find(x=>String(x.id)===String(editingPlanId));if(!t||t.done||t.incomplete||isExpired(t)){closePlanModal();updateDashboard();return}
+  if(fields.date>taskEnd(t)||fields.date<localToday()){showToast("마감일은 오늘 이후이며 기존 마감일 이하여야 해요. 연장은 미루기를 이용해 주세요.");return}
+  if(hasTiming(t)&&trackTime!==isTracked(t)){showToast("측정 기록이 있는 일정은 시간 측정 여부를 변경할 수 없어요.");return}
+  if(active&&String(active.id)===String(t.id)&&fields.startDate>localToday()){showToast("측정 중이거나 일시정지한 일정의 시작일을 미래로 변경할 수 없어요.");return}
+  Object.assign(t,fields);save();closePlanModal();updateDashboard();if($("calendar").classList.contains("active"))renderCalendar();showToast("학습 계획을 수정했어요.");return;
+ }
+ tasks.push({id:typeof crypto.randomUUID==="function"?crypto.randomUUID():String(Date.now()+Math.random()),...fields,done:false,created:Date.now()});
  save();closePlanModal();updateDashboard();showToast("새 학습 계획을 저장했어요!");
 });
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{currentFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderTasks()}));
