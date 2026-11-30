@@ -132,12 +132,14 @@ function taskHTML(t){
  const reason=latestReason(t);
  const note=t.incomplete?`<div class="task-note">${autoFailed?"기한 초과 · 자동 실패":"실패"} · ${escapeHTML(reason||"사유 미입력")}</div>`:"";
  const history=t.history?.length?`<details class="task-history"><summary>변경 기록 ${t.history.length}건</summary>${t.history.map(h=>`<div>${escapeHTML(h.status)} · ${escapeHTML(h.reason||"사유 미입력")}${h.to?` (${escapeHTML(h.fromStart?`${h.fromStart} ~ ${h.from}`:h.from||"")} → ${escapeHTML(h.toStart?`${h.toStart} ~ ${h.to}`:h.to)})`:""}</div>`).join("")}</details>`:"";
- const edit=!t.done&&!t.incomplete&&!isExpired(t)?`<button class="task-btn edit-btn" data-edit="${t.id}">✎ 수정</button>`:"";
+ const edit=!t.done&&!t.incomplete&&!isExpired(t)?`<button type="button" data-edit="${t.id}">✎ 일정 수정</button>`:"";
  const actions=t.incomplete
-  ?`${autoFailed?`<button class="task-btn" data-incomplete="${t.id}">✎ ${reason?"사유 수정":"실패 사유 입력"}</button><button class="task-btn undo-btn" data-correct="${t.id}">↶ 완료로 정정</button>`:`<button class="task-btn undo-btn" data-undo="${t.id}">↶ 실패 취소</button>`}`
-  :t.done?`<button class="task-btn undo-btn" data-undo="${t.id}" ${isExpired(t)?"disabled title=\"마감일이 지나 완료를 취소할 수 없습니다\"":""}>↶ 완료 취소</button>`
-  :`${timer}<button class="task-btn done-btn" data-complete="${t.id}" ${allowed?"":"disabled title=\"오늘 진행할 일정이 아닙니다\""}>✓ 완료</button><button class="task-btn postpone-btn" data-postpone="${t.id}" ${allowed?"":"disabled"}>◷ 미루기</button><button class="task-btn" data-incomplete="${t.id}" ${allowed?"":"disabled"}>✎ 실패</button>`;
- return `<div class="task-row ${t.done?"completed":t.incomplete?"failed":""}"><div class="task-main"><div class="task-title">${escapeHTML(t.name)}</div><div class="task-meta">${escapeHTML(t.type||"학습")} · ${escapeHTML(t.subject||"과목 미지정")} · ${escapeHTML(taskRange(t))} · ${escapeHTML(isTracked(t)?t.duration||"예상 시간 미정":"시간 측정 없는 일정")}</div>${note}${history}<div class="task-measured">${isTracked(t)?`⏱ 실제 <span data-clock="${t.id}">${clock(measured(t.id))}</span>`:"시간 측정 없는 일정"}</div></div><span class="tag ${t.priority==="높음"?"high":""}">${escapeHTML(t.priority)}</span><div class="task-actions">${actions}${edit}<button class="delete-btn" data-delete="${t.id}" title="계획 삭제">🗑</button></div></div>`;
+  ?(autoFailed?`<button class="task-btn undo-btn" data-correct="${t.id}">↶ 완료로 정정</button>`:`<button class="task-btn undo-btn" data-undo="${t.id}" ${isExpired(t)?"disabled":""}>↶ 실패 취소</button>`)
+  :t.done?`<button class="task-btn undo-btn" data-undo="${t.id}" ${isExpired(t)?'disabled title="마감일이 지나 완료를 취소할 수 없습니다"':""}>↶ 완료 취소</button>`
+  :`${timer}<button class="task-btn done-btn" data-complete="${t.id}" ${allowed?"":'disabled title="오늘 진행할 일정이 아닙니다"'}>✓ 완료</button>`;
+ const extra=t.incomplete?(autoFailed?`<button type="button" data-incomplete="${t.id}">✎ ${reason?"실패 사유 수정":"실패 사유 입력"}</button>`:""):t.done?"":`${edit}<button type="button" data-postpone="${t.id}" ${allowed?"":"disabled"}>◷ 일정 미루기</button><button type="button" data-incomplete="${t.id}" ${allowed?"":"disabled"}>✕ 실패 처리</button>`;
+ const more=`<div class="task-more"><button type="button" class="task-btn task-more-toggle" aria-label="일정 더보기" aria-expanded="false">⋯</button><div class="task-more-panel" hidden>${extra}<button type="button" class="task-menu-delete" data-delete="${t.id}">🗑 일정 삭제</button></div></div>`;
+ return `<div class="task-row ${t.done?"completed":t.incomplete?"failed":""}"><div class="task-main"><div class="task-title">${escapeHTML(t.name)}</div><div class="task-meta">${escapeHTML(t.type||"학습")} · ${escapeHTML(t.subject||"과목 미지정")} · ${escapeHTML(taskRange(t))} · ${escapeHTML(isTracked(t)?t.duration||"예상 시간 미정":"시간 측정 없는 일정")}</div>${note}${history}<div class="task-measured">${isTracked(t)?`⏱ 실제 <span data-clock="${t.id}">${clock(measured(t.id))}</span>`:"시간 측정 없는 일정"}</div></div><span class="tag ${t.priority==="높음"?"high":""}">${escapeHTML(t.priority)}</span><div class="task-actions">${actions}${more}</div></div>`;
 }
 let pendingIncompleteId=null;
 function openIncomplete(id){const t=tasks.find(x=>String(x.id)===String(id));if(!canActOn(t)&&!isAutoFailed(t))return;pendingIncompleteId=id;$("incompleteTaskName").textContent=t.name;$("incompleteReason").value=latestReason(t);$("incompleteModal").classList.remove("hidden");$("incompleteReason").focus()}
@@ -190,6 +192,13 @@ function renderTasks(){
   showToast("계획과 연결된 학습 기록을 삭제했어요.");
 }));
 }
+// 일정 더보기: 한 번에 하나만 열고 화면 경계에 맞춰 배치
+function closeTaskMenus(){document.querySelectorAll('.task-more-toggle[aria-expanded="true"]').forEach(b=>{b.setAttribute("aria-expanded","false");b.nextElementSibling.hidden=true})}
+function positionTaskMenu(b){const p=b.nextElementSibling,r=b.getBoundingClientRect();p.style.maxHeight="";const below=window.innerHeight-r.bottom-8,above=r.top-8;const up=p.offsetHeight>below&&above>below;p.style.maxHeight=Math.max(0,(up?above:below)-6)+"px";p.style.left=Math.max(8,Math.min(r.right-p.offsetWidth,window.innerWidth-p.offsetWidth-8))+"px";p.style.top=(up?r.top-p.offsetHeight-6:r.bottom+6)+"px"}
+document.addEventListener("click",e=>{const b=e.target.closest(".task-more-toggle");if(b){const was=b.getAttribute("aria-expanded")==="true";closeTaskMenus();if(!was){b.setAttribute("aria-expanded","true");b.nextElementSibling.hidden=false;positionTaskMenu(b)}return}closeTaskMenus()},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const b=document.querySelector('.task-more-toggle[aria-expanded="true"]');if(b){closeTaskMenus();b.focus();e.stopImmediatePropagation();e.preventDefault()}}},true);
+window.addEventListener("resize",closeTaskMenus);
+window.addEventListener("scroll",e=>{if(!e.target.closest?.(".task-more-panel"))closeTaskMenus()},true);
 function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===id));const info={home:["안녕하세요!","오늘의 목표를 하나씩 완성해 봐요."],plans:["나의 계획","하고 싶은 일을 직접 등록하고 관리해 보세요."],report:["학습 리포트","내가 세운 계획과 실천 결과를 확인해요."],calendar:["학습 캘린더","날짜별 계획과 실제 들인 시간을 확인해요."]};$("pageTitle").textContent=info[id][0];$("pageSubtitle").textContent=info[id][1];if(id==="calendar")renderCalendar();}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.goto)));
@@ -341,3 +350,42 @@ window.addEventListener("focusmate-cloud-ready",()=>{
  updateDashboard();
  if($("calendar").classList.contains("active"))renderCalendar();
 });
+// 날짜 이동: 터치, 펜, 마우스 드래그 공통 지원
+(()=>{
+ const blocked=()=>!!document.querySelector('.task-more-toggle[aria-expanded="true"]')||Array.from(document.querySelectorAll('.modal-backdrop,[aria-modal="true"]')).some(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden");
+ const interactive='button,input,select,textarea,a,label,summary,[role="button"],[contenteditable],.task-more-menu';
+ function install(area,content,prev,next){
+  if(!area||!content)return;
+  let gesture=null,animation=null,suppressUntil=0;
+  const cancel=()=>{gesture=null;area.classList.remove('date-swiping')};
+  area.addEventListener('pointerdown',e=>{
+   if(gesture){cancel();return}
+   if(!e.isPrimary||e.button!==0||blocked()||!area.closest('.page.active'))return;
+   // 캘린더 날짜 칸은 탭과 드래그를 구별하되 일반 조작 버튼은 제외.
+   if(e.target.closest(interactive)&&!e.target.closest('.cal-day'))return;
+   gesture={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false};
+  });
+  window.addEventListener('pointermove',e=>{
+   if(!gesture||gesture.id!==e.pointerId)return;
+   if(blocked()||!area.closest('.page.active')){cancel();return}
+   const dx=Math.abs(e.clientX-gesture.x),dy=Math.abs(e.clientY-gesture.y);
+   if(dy>15&&dy>=dx){cancel();return}
+   if(dx>15&&dx>dy*1.8){gesture.drag=true;area.classList.add('date-swiping');if(e.cancelable)e.preventDefault()}
+  },{passive:false});
+  window.addEventListener('pointerup',e=>{
+   if(!gesture||gesture.id!==e.pointerId)return;
+   const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;cancel();
+   if(g.drag)suppressUntil=performance.now()+350;
+   if(!g.drag||blocked()||!area.closest('.page.active')||Math.abs(dx)<80||Math.abs(dx)<Math.abs(dy)*1.8)return;
+   const direction=dx<0?1:-1;
+   $(direction>0?next:prev).click();
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&content.animate){animation?.cancel();animation=content.animate([{transform:`translateX(${direction*22}px)`,opacity:.55},{transform:'translateX(0)',opacity:1}],{duration:200,easing:'ease-out'})}
+  });
+  window.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId)cancel()});
+  window.addEventListener('blur',cancel);
+  area.addEventListener('click',e=>{if(performance.now()<suppressUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}},true);
+  area.addEventListener('dragstart',e=>{if(gesture)e.preventDefault()});
+ }
+ install(document.querySelector('#plans .list-card'),$('fullTaskList'),'planPrevDay','planNextDay');
+ install(document.querySelector('#calendar > .card'),$('calendarGrid'),'prevMonth','nextMonth');
+})();
