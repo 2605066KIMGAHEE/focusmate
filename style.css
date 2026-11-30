@@ -434,3 +434,21 @@ html[data-theme="dark"] #calendarSummary b {
 #correctReason{box-sizing:border-box;max-width:100%}
 @media(max-width:620px){.task-actions .edit-btn,.task-actions [data-correct]{min-height:36px;white-space:normal}#correctModal .modal-panel{width:100%;max-height:calc(100dvh - 24px)}#correctModal .form-actions button{padding:11px 8px}}
 html[data-theme="dark"] .edit-hint{color:#b2b5d0}
+
+/* 일정 더보기 메뉴 */
+.task-more{flex:0 0 auto}
+.task-actions .task-more-toggle{width:36px;min-height:34px;padding:0;font-size:23px;line-height:1;background:#f0efff;color:#6d65ad;border-color:#dedcf0}
+.task-more-panel{position:fixed;z-index:40;width:180px;max-width:calc(100vw - 16px);overflow:auto;padding:5px;background:#fff;color:#26365b;border:1px solid #dedcf0;border-radius:12px;box-shadow:0 8px 24px #2223}
+.task-more-panel[hidden]{display:none!important}
+.task-more-panel button{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;padding:11px 9px;border-radius:7px;font-size:12px;white-space:normal}
+.task-more-panel button:hover,.task-more-panel button:focus-visible{background:#f0efff}
+.task-more-panel .task-menu-delete{color:#b43f4b;border-top:1px solid #edf0f7;border-radius:0 0 7px 7px}
+html[data-theme="dark"] .task-more-toggle{background:#393953;color:#ecebff;border-color:#555574}
+html[data-theme="dark"] .task-more-panel{background:#303147;color:#e7e8f6;border-color:#555574}
+html[data-theme="dark"] .task-more-panel button:hover,html[data-theme="dark"] .task-more-panel button:focus-visible{background:#41435c}
+html[data-theme="dark"] .task-more-panel .task-menu-delete{color:#ffabb3;border-color:#555574}
+@media(max-width:620px){.task-row .task-main{flex:1 1 0;min-width:0}.task-row .task-actions{width:100%;flex-wrap:nowrap;gap:7px}.task-row .task-actions>.task-btn{flex:1;min-width:0;min-height:40px;white-space:normal}.task-actions .task-more-toggle{width:40px;min-height:40px}.task-more-panel button{min-height:44px;font-size:13px}}
+
+/* 날짜 스와이프: 세로 스크롤 및 확대 제스처 유지 */
+#plans .list-card,#calendar > .card:first-child{touch-action:pan-y pinch-zoom}
+#plans .list-card.date-swiping,#calendar > .card.date-swiping{user-select:none;-webkit-user-select:none;cursor:grabbing}
